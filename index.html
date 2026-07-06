@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Talentos - Repertório Pro</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root { 
+            --cor-fundo: #0f0f0f; --cor-card: #1c1c1c; --cor-primaria: #ff6600; --cor-texto: #e0e0e0; 
+            --azul-cobalto: #2c3e50; --vermelho-vinho: #8b0000;
+        }
+        body { background-color: var(--cor-fundo); color: var(--cor-texto); font-family: 'Montserrat', sans-serif; margin: 0; padding: 15px; }
+        
+        #modal-zoom { display: none; position: fixed; z-index: 1000; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.95); justify-content: center; align-items: center; }
+        #modal-zoom img { max-width: 95%; max-height: 95%; cursor: zoom-out; }
+        
+        .header-app { text-align: center; padding: 30px 0 15px 0; margin-bottom: 25px; border-bottom: 1px solid #222; position: relative; }
+        .header-app h1 { color: #fff; font-family: 'Cinzel', serif; font-size: 38px; font-weight: 800; letter-spacing: 4px; margin: 0; text-transform: uppercase; }
+        .header-app p { color: var(--cor-primaria); font-size: 11px; letter-spacing: 7px; margin: 8px 0 0 0; text-transform: uppercase; font-weight: 700; }
+        
+        .btn-config { background: none; border: none; color: var(--cor-primaria); font-size: 24px; cursor: pointer; position: absolute; right: 10px; top: 25px; }
+        .painel-backup { display: none; background-color: #111; border: 1px dashed var(--cor-primaria); padding: 15px; margin-bottom: 20px; text-align: center; border-radius: 8px; }
+        .painel-backup.ativo { display: block; }
+        .btn-backup { background-color: #222; color: var(--cor-primaria); border: 1px solid var(--cor-primaria); padding: 10px; font-weight: bold; cursor: pointer; margin: 5px; font-size: 12px; border-radius: 6px; }
+
+        .busca-container { margin-bottom: 25px; }
+        .busca-input { width: 100%; padding: 15px; background: var(--cor-card); color: #fff; border: none; border-bottom: 2px solid var(--cor-primaria); border-radius: 8px; font-size: 16px; outline: none; }
+
+        .categoria-container { margin-top: 15px; }
+        .categoria-header { background-color: var(--cor-card); color: var(--cor-primaria); padding: 18px; cursor: pointer; border-radius: 10px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+        .categoria-conteudo { display: none; background-color: #121212; padding: 15px; border-radius: 0 0 10px 10px; }
+        
+        .cifra-item { background: var(--cor-card); padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px solid #333; }
+        .cifra-item img { width: 100%; display: block; border-radius: 8px; cursor: zoom-in; }
+        
+        .campo-input { margin-top: 10px; }
+        .campo-input label { color: var(--cor-primaria); font-size: 11px; font-weight: 700; display: block; margin-bottom: 3px; }
+        .input-txt { width: 100%; background: #000; color: #fff; border: 1px solid #444; padding: 8px; border-radius: 4px; box-sizing: border-box; }
+        
+        .audio-area { margin: 15px 0; background: #000; padding: 10px; border-radius: 6px; display: none; text-align: center; border: 1px solid #222; }
+        audio { filter: invert(90%) hue-rotate(180deg); width: 100%; margin-bottom: 5px; }
+        
+        .btn-remover-audio { background: #333; color: #f1c40f; border: 1px solid #f1c40f; padding: 8px; cursor: pointer; font-size: 11px; width: 100%; border-radius: 4px; }
+        .btn-acao { padding: 12px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; color: #fff; font-size: 12px; margin-top: 10px; width: 100%; }
+        .btn-audio { background-color: var(--azul-cobalto); border: 1px solid #3498db; }
+        .btn-excluir { background-color: var(--vermelho-vinho); border: 1px solid #ff4d4d; margin-top: 10px; width: 100%; }
+        .btn-upload { background-color: var(--cor-primaria); color: #000; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; width: 100%; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+    <div id="modal-zoom" onclick="this.style.display='none'"><img id="img-ampliada" src="" alt="Cifra"></div>
+
+    <header class="header-app">
+        <h1>Talentos</h1>
+        <p>Escola de Música</p>
+        <button class="btn-config" onclick="toggleBackup()">⚙</button>
+    </header>
+
+    <div id="painelBackup" class="painel-backup">
+        <button class="btn-backup" onclick="exportarRepertorio()">⬇ EXPORTAR TUDO</button>
+        <button class="btn-backup" onclick="document.getElementById('inputImportar').click()">⬆ IMPORTAR</button>
+        <input type="file" id="inputImportar" accept=".json" style="display:none" onchange="importarRepertorio(this)">
+    </div>
+
+    <div class="busca-container">
+        <input type="text" id="campo-busca" class="busca-input" placeholder="🔍 Buscar música ou notas..." oninput="filtrarRepertorio()">
+    </div>
+
+    <div id="container-categorias"></div>
+
+    <script>
+        const categorias = ['Sertanejo', 'Gospel', 'Católico', 'Pop Rock', 'MPB'];
+
+        function criarEstrutura() {
+            const container = document.getElementById('container-categorias');
+            container.innerHTML = '';
+            categorias.forEach(cat => {
+                const id = cat.toLowerCase().replace(' ', '');
+                const lista = JSON.parse(localStorage.getItem(id) || "[]");
+                const count = lista.length;
+                container.innerHTML += `
+                    <div class="categoria-container" id="bloco-${id}">
+                        <div class="categoria-header" onclick="toggle('${id}')">${cat.toUpperCase()} <span style="font-size: 10px; background:#333; padding:2px 8px; border-radius:10px;">${count}</span></div>
+                        <div id="${id}" class="categoria-conteudo">
+                            <button class="btn-upload" onclick="document.getElementById('file-${id}').click()">+ ADICIONAR NOVA CIFRA</button>
+                            <input type="file" id="file-${id}" accept="image/*" style="display:none" onchange="adicionarCifra('${id}')">
+                            <div id="lista-${id}"></div>
+                        </div>
+                    </div>
+                `;
+                carregarCifras(id);
+            });
+        }
+
+        function toggle(id) {
+            const conteudo = document.getElementById(id);
+            if (conteudo.style.display === "block") {
+                conteudo.querySelectorAll('audio').forEach(audio => { audio.pause(); audio.currentTime = 0; });
+                conteudo.style.display = "none";
+            } else {
+                conteudo.style.display = "block";
+            }
+        }
+
+        function toggleBackup() { document.getElementById('painelBackup').classList.toggle('ativo'); }
+        function ampliar(src) { document.getElementById('img-ampliada').src = src; document.getElementById('modal-zoom').style.display = 'flex'; }
+
+        function filtrarRepertorio() {
+            const termo = document.getElementById('campo-busca').value.toLowerCase();
+            categorias.forEach(cat => {
+                const id = cat.toLowerCase().replace(' ', '');
+                const divCategoria = document.getElementById('bloco-' + id);
+                const conteudo = document.getElementById(id);
+                const itens = conteudo.querySelectorAll('.cifra-item');
+                let achou = false;
+
+                itens.forEach(item => {
+                    const nome = item.querySelector('.input-nome').value.toLowerCase();
+                    const obs = item.querySelector('.input-obs').value.toLowerCase();
+                    if (nome.includes(termo) || obs.includes(termo)) {
+                        item.style.display = "block";
+                        achou = true;
+                    } else {
+                        item.style.display = "none";
+                    }
+                });
+
+                if (termo === "") {
+                    divCategoria.style.display = "block";
+                    conteudo.style.display = "none";
+                } else if (achou) {
+                    divCategoria.style.display = "block";
+                    conteudo.style.display = "block";
+                } else {
+                    divCategoria.style.display = "none";
+                }
+            });
+        }
+
+        function adicionarCifra(cat) {
+            const file = document.getElementById('file-'+cat).files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 700; 
+                    const scale = maxW / img.width;
+                    canvas.width = maxW;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    // AJUSTE: Qualidade em 0.3 (30%) para equilibrar nitidez e espaço
+                    const base64 = canvas.toDataURL('image/jpeg', 0.3);
+                    
+                    const id = 'cifra_' + Date.now();
+                    const obj = { id, src: base64, nome: '', obs: '', audio: '' };
+                    salvarNoLocalStorage(cat, obj);
+                    renderizar(cat, obj);
+                    criarEstrutura(); // Atualiza contador
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function renderizar(cat, obj) {
+            const div = document.createElement('div');
+            div.className = 'cifra-item';
+            div.id = obj.id;
+            div.innerHTML = `
+                <img src="${obj.src}" onclick="ampliar('${obj.src}')">
+                <div class="campo-input">
+                    <label>MÚSICA:</label>
+                    <input type="text" class="input-txt input-nome" value="${obj.nome}" placeholder="Nome..." oninput="atualizarDados('${cat}', '${obj.id}')">
+                </div>
+                <div class="campo-input">
+                    <label>NOTAS:</label>
+                    <textarea class="input-txt input-obs" oninput="atualizarDados('${cat}', '${obj.id}')" placeholder="Tom, ritmo...">${obj.obs}</textarea>
+                </div>
+                <div class="audio-area" id="area-audio-${obj.id}" style="display:${obj.audio ? 'block' : 'none'}">
+                    <audio controls loop src="${obj.audio}"></audio>
+                    <button class="btn-remover-audio" onclick="removerSomenteAudio('${cat}', '${obj.id}')">🗑️ REMOVER ÁUDIO</button>
+                </div>
+                <button class="btn-acao btn-audio" onclick="tocarAudio('${cat}', '${obj.id}')">🎵 CARREGAR ÁUDIO</button>
+                <button class="btn-acao btn-excluir" onclick="remover('${cat}', '${obj.id}')">EXCLUIR CIFRA</button>
+            `;
+            document.getElementById('lista-'+cat).appendChild(div);
+        }
+
+        function tocarAudio(cat, id) {
+            const input = document.createElement('input');
+            input.type = 'file'; input.accept = 'audio/*';
+            input.onchange = (e) => {
+                const readerAudio = new FileReader();
+                readerAudio.onload = (event) => {
+                    document.querySelector(`#area-audio-${id} audio`).src = event.target.result;
+                    document.getElementById('area-audio-'+id).style.display = 'block';
+                    let lista = JSON.parse(localStorage.getItem(cat));
+                    lista.find(i => i.id === id).audio = event.target.result;
+                    localStorage.setItem(cat, JSON.stringify(lista));
+                };
+                readerAudio.readAsDataURL(e.target.files[0]);
+            };
+            input.click();
+        }
+
+        function removerSomenteAudio(cat, id) {
+            if (!confirm("Remover áudio?")) return;
+            let lista = JSON.parse(localStorage.getItem(cat));
+            lista.find(i => i.id === id).audio = '';
+            localStorage.setItem(cat, JSON.stringify(lista));
+            const player = document.querySelector(`#area-audio-${id} audio`);
+            player.pause(); player.src = '';
+            document.getElementById('area-audio-'+id).style.display = 'none';
+        }
+
+        function atualizarDados(cat, id) {
+            let lista = JSON.parse(localStorage.getItem(cat));
+            const item = lista.find(i => i.id === id);
+            item.nome = document.querySelector(`#${id} .input-nome`).value;
+            item.obs = document.querySelector(`#${id} .input-obs`).value;
+            localStorage.setItem(cat, JSON.stringify(lista));
+        }
+
+        function salvarNoLocalStorage(cat, obj) {
+            let lista = JSON.parse(localStorage.getItem(cat) || "[]");
+            lista.push(obj);
+            localStorage.setItem(cat, JSON.stringify(lista));
+        }
+
+        function carregarCifras(cat) {
+            let lista = JSON.parse(localStorage.getItem(cat) || "[]");
+            lista.forEach(i => renderizar(cat, i));
+        }
+
+        function remover(cat, id) {
+            if(!confirm("Excluir cifra?")) return;
+            document.getElementById(id).remove();
+            let lista = JSON.parse(localStorage.getItem(cat) || "[]");
+            localStorage.setItem(cat, JSON.stringify(lista.filter(i => i.id !== id)));
+            criarEstrutura();
+        }
+
+        function exportarRepertorio() {
+            const backup = {};
+            categorias.forEach(cat => {
+                const id = cat.toLowerCase().replace(' ', '');
+                backup[id] = JSON.parse(localStorage.getItem(id) || "[]");
+            });
+            const blob = new Blob([JSON.stringify(backup)], {type: 'application/json'});
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = "meu_repertorio.json";
+            a.click();
+        }
+
+        function importarRepertorio(input) {
+            if (!confirm("⚠️ ATENÇÃO: Isso irá SOBRESCREVER todo o seu repertório atual. Tem certeza que deseja continuar?")) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const backup = JSON.parse(e.target.result);
+                Object.keys(backup).forEach(id => localStorage.setItem(id, JSON.stringify(backup[id])));
+                alert("Backup importado com sucesso!");
+                window.location.reload();
+            };
+            reader.readAsText(input.files[0]);
+        }
+
+        criarEstrutura();
+    </script>
+</body>
+</html>
